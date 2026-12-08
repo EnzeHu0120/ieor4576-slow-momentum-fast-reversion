@@ -1,0 +1,8 @@
+{
+  "observations": [
+    {
+      "ordinary_lstm_sharpe": 1.1205367305219573,
+      "selected_cpd_sharpe": 1.0468816797871705
+    }
+  ]
+}

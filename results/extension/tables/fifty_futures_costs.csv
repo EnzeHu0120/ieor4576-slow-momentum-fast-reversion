@@ -1,0 +1,57 @@
+strategy,scenario,cost_bps,mean_test_fold_sharpe
+LSTM,2x exposure cap plus rolls,0.0,1.8142377990614265
+LSTM,2x exposure cap plus rolls,0.5,1.5142479148370147
+LSTM,2x exposure cap plus rolls,1.0,1.2142507684475763
+LSTM,2x exposure cap plus rolls,2.0,0.6144085832670292
+LSTM,2x exposure cap plus rolls,2.5,0.3146503069557592
+LSTM,2x exposure cap plus rolls,3.0,0.015058222352734496
+LSTM,2x exposure cap plus rolls,5.0,-1.180790668995161
+LSTM,one-session signal delay plus rolls,0.0,0.580967094230113
+LSTM,one-session signal delay plus rolls,0.5,0.26371874407668994
+LSTM,one-session signal delay plus rolls,1.0,-0.05354252256696083
+LSTM,one-session signal delay plus rolls,2.0,-0.6878687460628916
+LSTM,one-session signal delay plus rolls,2.5,-1.0048163475770182
+LSTM,one-session signal delay plus rolls,3.0,-1.3215422784958306
+LSTM,one-session signal delay plus rolls,5.0,-2.5850694929152214
+LSTM,paper-style turnover,0.0,1.8147191301962156
+LSTM,paper-style turnover,0.5,1.5119395483929405
+LSTM,paper-style turnover,1.0,1.2091837543182575
+LSTM,paper-style turnover,2.0,0.6039542669195656
+LSTM,paper-style turnover,2.5,0.30158557419330273
+LSTM,paper-style turnover,3.0,-0.0005494326105773606
+LSTM,paper-style turnover,5.0,-1.2057198192486023
+LSTM,raw returns plus rolls,0.0,1.814719130196218
+LSTM,raw returns plus rolls,0.5,1.5031241154838824
+LSTM,raw returns plus rolls,1.0,1.1915474107808721
+LSTM,raw returns plus rolls,2.0,0.5686721646008709
+LSTM,raw returns plus rolls,2.5,0.2574848700182225
+LSTM,raw returns plus rolls,3.0,-0.05346173269615741
+LSTM,raw returns plus rolls,5.0,-1.29374668575
+LSTM-CPD-Optimised,2x exposure cap plus rolls,0.0,1.592011827798562
+LSTM-CPD-Optimised,2x exposure cap plus rolls,0.5,1.2134821290969884
+LSTM-CPD-Optimised,2x exposure cap plus rolls,1.0,0.834976542451623
+LSTM-CPD-Optimised,2x exposure cap plus rolls,2.0,0.07824436706912481
+LSTM-CPD-Optimised,2x exposure cap plus rolls,2.5,-0.29987914010121913
+LSTM-CPD-Optimised,2x exposure cap plus rolls,3.0,-0.6777724448388357
+LSTM-CPD-Optimised,2x exposure cap plus rolls,5.0,-2.1860247267241597
+LSTM-CPD-Optimised,one-session signal delay plus rolls,0.0,0.6439308819364381
+LSTM-CPD-Optimised,one-session signal delay plus rolls,0.5,0.22704298677123513
+LSTM-CPD-Optimised,one-session signal delay plus rolls,1.0,-0.18994467356048328
+LSTM-CPD-Optimised,one-session signal delay plus rolls,2.0,-1.0238987853490822
+LSTM-CPD-Optimised,one-session signal delay plus rolls,2.5,-1.4407049723090386
+LSTM-CPD-Optimised,one-session signal delay plus rolls,3.0,-1.8572905569639981
+LSTM-CPD-Optimised,one-session signal delay plus rolls,5.0,-3.5198359883861685
+LSTM-CPD-Optimised,paper-style turnover,0.0,1.6023224490253676
+LSTM-CPD-Optimised,paper-style turnover,0.5,1.2062166878450347
+LSTM-CPD-Optimised,paper-style turnover,1.0,0.8101348431798054
+LSTM-CPD-Optimised,paper-style turnover,2.0,0.018311601171384084
+LSTM-CPD-Optimised,paper-style turnover,2.5,-0.3772958094396398
+LSTM-CPD-Optimised,paper-style turnover,3.0,-0.7726114474093683
+LSTM-CPD-Optimised,paper-style turnover,5.0,-2.3496345575212194
+LSTM-CPD-Optimised,raw returns plus rolls,0.0,1.6023224490253667
+LSTM-CPD-Optimised,raw returns plus rolls,0.5,1.1980817993809663
+LSTM-CPD-Optimised,raw returns plus rolls,1.0,0.7938503982816842
+LSTM-CPD-Optimised,raw returns plus rolls,2.0,-0.014295642909592376
+LSTM-CPD-Optimised,raw returns plus rolls,2.5,-0.41806613650601926
+LSTM-CPD-Optimised,raw returns plus rolls,3.0,-0.8215392211620237
+LSTM-CPD-Optimised,raw returns plus rolls,5.0,-2.4310352702425337

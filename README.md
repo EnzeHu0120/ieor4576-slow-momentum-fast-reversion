@@ -1,37 +1,43 @@
-# Slow Momentum with Fast Reversion — Project #67
+# Slow Momentum with Fast Reversion
 
-**Selected paper:** Wood, Roberts & Zohren (2022), [Slow Momentum with Fast Reversion: A Trading Strategy Using Deep Learning and Changepoint Detection](https://arxiv.org/abs/2105.13727). Group: Enze Hu (eh3203), Jinrui Hu (jh5260).
+Enze Hu and Jinrui Hu, IEOR 4576 Group 67.
 
-## Research goal
+We replicate Wood, Roberts and Zohren (2022), Exhibit 3, on 24 alternative futures markets. Our extension measures the effects of turnover costs, a one-session execution delay and independent network initializations. The 2019–2020 test uses 474 common portfolio return intervals.
 
-Evaluate whether adding **online Gaussian-process changepoint detection (CPD)** to a 63-step LSTM Deep Momentum Network improves **out-of-sample net Sharpe** after transaction costs. Compare classical 252-day TSMOM, LSTM without CPD, and LSTM+CPD on identical futures data, test dates, volatility scaling, trading timing and cost assumptions. Core replication: Exhibit 3; core extension: Appendix C cost sensitivity (0, 1, 2, 3, 5 one-way bps). Cost-aware LSTM+CPD training is conditional on a working replication.
+## Run
 
-## Data
+With Python 3.10–3.12, install dependencies once using `python -m pip install -e .`. Run `python run_all.py` from the repository root. This takes about three seconds on the review CPU and rebuilds the published analysis from portfolio-level returns. To check it, run `python -m unittest discover -s tests -v` after installation. The reporting command does not retrain networks.
 
-The original paper used 50 Pinnacle CLC continuous futures, 1990–2020. Our feasible adapted replication uses LSEG Datastream via WRDS, planned 2010–2025. The team reports a preliminary E-mini S&P 500 excess-return index **ISMCS04 with 4,033 daily observations** and contract/expiry metadata for **64 quarterly expirations**. Validate data quality, timestamps and roll conventions; expand to other futures if coverage permits. Original proprietary data are not supplied; results from WRDS will be labeled an adapted/partial replication, not exact numerical reproduction.
+## Results
 
-## Repository and scripts
+| Strategy | Original paper gross Sharpe | WRDS 24-market gross Sharpe |
+|---|---:|---:|
+| Ordinary LSTM | 1.62 | −0.3484 |
+| Selected CPD-LSTM | 2.16 | 1.8803 |
 
-- `src/momentum_lab/` — reusable causal futures-return checks, momentum/MACD features, purged chronological splits, roll-aware cost calculations, synthetic TSMOM backtest and risk metrics.
-- `scripts/01_get_data.py` — *preview* of shared WRDS choices; Enze's private authenticated downloader remains local, NOT committed.
-- `scripts/02_build_dataset.py` — export past-only features, separate labels.
-- `scripts/03_replicate.py` — paper #67 LSTM / LSTM+CPD readiness checker (**not fitted training**).
-- `scripts/04_backtest.py`, `05_course_pilot.py` — synthetic and local futures cache runs, risk/cost audit.
-- `vendor/slow-momentum-fast-reversion/` — author GP-CPD / classical strategies; locally scoped README (MIT).
-- `vendor/author-lstm-cpd/` — **supporting author LSTM/DMN/CPD implementation**, scoped to the three LSTM experiments. Preserve MIT attribution and source hashes.
-- `docs/REPLICATION.md`, `docs/DATA_DECISIONS.md`, `docs/STATUS.md`, `docs/INITIAL_PROPOSAL.md` — accurate technical protocol, data caveats, project progress, assignment proposal.
+The paper used 50 Pinnacle futures and expanding evaluation windows. Our 24-market experiment used WRDS continuous indices, trained through 2016, selected its parameters in 2017–2018 and tested in 2019–2020. The shorter sample, different markets and model selection contribute uncertainty to the comparison.
 
-## Run portable pipeline checks
+| Paired initialization | Ordinary LSTM | CPD-LSTM | CPD minus LSTM at 1 bp |
+|---|---:|---:|---:|
+| 101 | 1.810 | 1.686 | +0.068 |
+| 202 | 1.299 | 2.393 | +1.139 |
+| 303 | −0.635 | 1.736 | +2.529 |
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e '.[dev]'
-make test
-make demo
-python scripts/03_replicate.py --model LSTM-CPD-21
-```
+The middle columns show gross Sharpe. In the six refits, each model reused its own original validation-selected settings. Initialization and training randomness varied. CPD led in two of three gross comparisons and all three at 1 bp. The same two years were used for all fits. For the original fit, the 21-interval paired block-bootstrap 95% interval for the gross Sharpe difference was [−0.77, 5.03].
 
-**Honest status:** Previous synthetic sanity checks and futures-data utilities exist, but no actual GP-CPD features, LSTM training, reproduced published Sharpe or cost-aware neural strategy is complete. Author TensorFlow 2.3.1 / GPflow 2.2.1 need an isolated compatibility environment; modern Mac Python 3.14 is not a verified training setup. The paper's published pre-cost Sharpe **1.62 vs 2.16** is not our result.
+At 1 bp the selected CPD model's original net Sharpe was 1.500. Applying yesterday's full exposure to the next raw index return reduced it to 1.388. Long only scored 1.664 and 1.555 in the respective scenarios. Portfolio accounting covers the 474 shared intervals. The 50-futures, individual-contract analysis is reported separately.
 
-Keep raw WRDS data, credentials and personal files out of Git. Backup of prior main: `backup-before-paper67-correction-20261011`. Repository: https://github.com/EnzeHu0120/ieor4576-slow-momentum-fast-reversion.
+## Results map
+
+| Code under src/project | Generated exhibits |
+|---|---|
+| final_results.exhibit and analysis_math | results/replication/tables/paper_vs_replication_exhibit3.csv and gross and scaled metrics |
+| plotting and cross_study | results/replication/figures and five-futures fold comparisons |
+| execution.replay and final_results.matched_costs | results/extension/tables/matched_execution_costs.csv |
+| final_results.thresholds and extension_plots | results/extension/tables/cost_thresholds.csv and figures/execution_costs.png |
+| final_results.seed_results and uncertainty | results/extension/tables/seed_sensitivity.csv, calendar_year_sensitivity.csv and paired_block_intervals.csv |
+| final_results.fifty_folds | results/extension/tables/fifty_futures_costs.csv |
+
+The branch contains model-portfolio return series, turnover series and study-level summaries. The dated series allow the reader to recompute the figures on a common evaluation sample.
+
+To request the selected series from LSEG Datastream via a licensed WRDS PostgreSQL account, install the wrds extra and run `python scripts/01_get_data.py`. Use PGUSER and your usual libpq authentication. Use --schema for an ambiguous daily view and --metadata-table schema.table if your subscription exposes static definitions separately. Live WRDS authentication was unavailable during review.

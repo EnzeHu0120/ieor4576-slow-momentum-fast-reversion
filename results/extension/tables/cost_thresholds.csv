@@ -1,0 +1,4 @@
+reference,cost_bps,min_tested_bps,max_tested_bps,interpretation
+lstm,,0,5,no sign change on tested grid
+long_only,0.5468237802365136,0,5,crossing
+zero,4.93070203722809,0,5,crossing
