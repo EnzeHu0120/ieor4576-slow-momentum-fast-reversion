@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
+from scipy.stats import t
 
 from . import paths
 from .analysis_math import metrics, summarize, rescale_ex_post
@@ -156,6 +157,31 @@ def seed_results(gross, turnover, grid, seeds):
     return pd.concat(rows, ignore_index=True)
 
 
+def seed_summary(detail):
+    seeds = list(range(101, 6061, 101))
+    expected = pd.MultiIndex.from_product([seeds, [0, 1]], names=["seed", "cost_bps"])
+    actual = detail.set_index(["seed", "cost_bps"]).index.sort_values()
+    if not actual.equals(expected) or not np.isfinite(detail.to_numpy()).all():
+        raise ValueError("Expected 60 unique paired seeds at both cost levels.")
+    np.testing.assert_allclose(detail.cpd_minus_lstm, detail[CPD] - detail.lstm, atol=1e-12)
+    rows = []
+    batches = {"original_30": seeds[:30], "additional_30": seeds[30:], "all_60": seeds}
+    for batch, members in batches.items():
+        selected = detail[detail.seed.isin(members)]
+        for cost in (0, 1):
+            group = selected[selected.cost_bps.eq(cost)]
+            if len(group) != len(members) or group.seed.nunique() != len(members):
+                raise ValueError("Expected one comparison per seed and cost.")
+            diff = group.cpd_minus_lstm
+            avg = diff.mean()
+            margin = t.ppf(0.975, len(diff) - 1) * diff.sem()
+            rows.append(dict(batch=batch, cost_bps=cost, pairs=len(diff),
+                             mean_lstm=group.lstm.mean(), mean_cpd=group[CPD].mean(),
+                             mean_difference=avg, ci95_low=avg-margin, ci95_high=avg+margin,
+                             wins=(diff > 0).sum(), ties=(diff == 0).sum(), losses=(diff < 0).sum()))
+    return pd.DataFrame(rows)
+
+
 def matched_costs(gross, turnover, grid):
     saved = pd.read_csv(
         EVIDENCE / "intervals/execution_daily.csv", parse_dates=["target_date"]
@@ -235,8 +261,10 @@ def rebuild():
     paired.to_csv(et / "paired_block_intervals.csv", index=False)
     seeds = seed_results(gross, turnover, grid, cfg["seed_study"]["seeds"])
     seeds.to_csv(et / "seed_sensitivity.csv", index=False)
+    detail = pd.read_csv(EVIDENCE / "seed60_sharpe.csv")
+    seed_summary(detail).to_csv(et / "seed60_summary.csv", index=False)
     fifty_folds().to_csv(et / "fifty_futures_costs.csv", index=False)
     cost_figure(scenarios, paths.ROOT / "results/extension/figures/execution_costs.png")
     print(
-        f"FINAL_REBUILD_OK: {len(gross)} intervals, {len(NAMES)} Exhibit 3 strategies, {len(cfg['seed_study']['seeds'])} independent paired refits."
+        f"FINAL_REBUILD_OK: {len(gross)} intervals, {len(NAMES)} Exhibit 3 strategies, {detail.seed.nunique()} paired seeds scored."
     )

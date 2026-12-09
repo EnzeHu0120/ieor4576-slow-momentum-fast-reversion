@@ -6,7 +6,7 @@ We replicate Wood, Roberts and Zohren (2022), Exhibit 3, on 24 alternative futur
 
 ## Run
 
-With Python 3.10–3.12, install dependencies once using `python -m pip install -e .`. Run `python run_all.py` from the repository root. This takes about three seconds on the review CPU and rebuilds the published analysis from portfolio-level returns. To check it, run `python -m unittest discover -s tests -v` after installation. The reporting command does not retrain networks.
+With Python 3.10–3.12, install dependencies once using `python -m pip install -e .`. Run `python run_all.py` from the repository root. This rebuilds the exhibits from portfolio-level returns and per-seed Sharpe estimates. To check it, run `python -m unittest discover -s tests -v` after installation. The reporting command does not retrain networks.
 
 ## Results
 
@@ -17,13 +17,18 @@ With Python 3.10–3.12, install dependencies once using `python -m pip install 
 
 The paper used 50 Pinnacle futures and expanding evaluation windows. Our 24-market experiment used WRDS continuous indices, trained through 2016, selected its parameters in 2017–2018 and tested in 2019–2020. The shorter sample, different markets and model selection contribute uncertainty to the comparison.
 
-| Paired initialization | Ordinary LSTM | CPD-LSTM | CPD minus LSTM at 1 bp |
-|---|---:|---:|---:|
-| 101 | 1.810 | 1.686 | +0.068 |
-| 202 | 1.299 | 2.393 | +1.139 |
-| 303 | −0.635 | 1.736 | +2.529 |
+### Sensitivity to training seeds
 
-The middle columns show gross Sharpe. In the six refits, each model reused its own original validation-selected settings. Initialization and training randomness varied. CPD led in two of three gross comparisons and all three at 1 bp. The same two years were used for all fits. For the original fit, the 21-interval paired block-bootstrap 95% interval for the gross Sharpe difference was [−0.77, 5.03].
+We evaluated 60 paired seeds (101 through 6060 in increments of 101). Each pair trained both models with their original validation-selected settings. The selected CPD lookback was 252 sessions. All fits used the same 474 held-out intervals in 2019–2020. Seed 67 was used in the original search and is excluded from the paired-seed means.
+
+| One-way cost | Mean LSTM Sharpe | Mean CPD-LSTM Sharpe | Mean paired difference | 95% CI for the mean difference | CPD wins |
+|---|---:|---:|---:|---|---:|
+| 0 bp | 0.252 | 1.840 | +1.589 | [1.309, 1.869] | 54/60 |
+| 1 bp | −0.017 | 1.593 | +1.610 | [1.328, 1.892] | 55/60 |
+
+At 1 bp, CPD led in 28 of the original 30 pairs (mean difference +1.568) and 27 of the additional 30 pairs (+1.652). Two-sided paired t intervals describe variation across training seeds conditional on the fixed markets, dates and selected settings. The 60-seed summary is rebuilt from the per-seed Sharpe file. Daily evidence for seeds 101, 202 and 303 also supports a separate cost-grid replay. Performance in 2021–2025 remains untested. The separate 21-interval block bootstrap for the original fit gave a gross Sharpe difference interval of [−0.77, 5.03].
+
+[60-seed summary and batch comparisons](results/extension/tables/seed60_summary.csv) · [Per-seed Sharpe by cost](report/evidence/seed60_sharpe.csv)
 
 At 1 bp the selected CPD model's original net Sharpe was 1.500. Applying yesterday's full exposure to the next raw index return reduced it to 1.388. Long only scored 1.664 and 1.555 in the respective scenarios. Portfolio accounting covers the 474 shared intervals. The 50-futures, individual-contract analysis is reported separately.
 
