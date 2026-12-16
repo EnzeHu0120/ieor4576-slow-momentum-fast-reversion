@@ -2,6 +2,7 @@
 
 import argparse
 from importlib.util import find_spec
+from pathlib import Path
 
 from . import paths
 from .data import acquire, add_source_options
@@ -59,6 +60,42 @@ def extension_main():
     extend(parser.parse_args().full)
 
 
+def holdout(full=False, workers=None, archive=None):
+    """Keep the archived and freshly trained paths separate."""
+    from .holdout import FILE, import_portfolios, report
+
+    if full:
+        from .holdout_scoring import run_fresh
+
+        report(paths.FRESH, run_fresh(workers))
+    elif archive is not None:
+        stats = import_portfolios(archive)
+        report(paths.EVIDENCE, stats)
+        local = paths.DATA / "processed/portfolio_import"
+        local.mkdir(parents=True, exist_ok=True)
+        stats.to_csv(local / FILE, index=False)
+    else:
+        report(paths.EVIDENCE)
+
+
+def holdout_main():
+    parser = argparse.ArgumentParser(
+        description="Compare the original, early 2021 and combined samples."
+    )
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
+        "--full", action="store_true", help="Use the step 04 checkpoints and WRDS panel."
+    )
+    source.add_argument(
+        "--archive", type=Path, help="Recompute moments from the original portfolio ZIP."
+    )
+    parser.add_argument("--workers", type=int, help="Number of CPU workers for the new GP fits.")
+    args = parser.parse_args()
+    if args.workers is not None and (not args.full or args.workers < 1):
+        parser.error("--workers requires --full and a positive integer.")
+    holdout(args.full, args.workers, args.archive)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true", help="Run from WRDS through paired refits.")
@@ -69,6 +106,7 @@ def main(argv=None):
         if any(x is not None for k, x in vars(args).items() if k != "full"):
             parser.error("Data and model options require --full.")
         extend(False)
+        holdout()
         return
     live = args.schema is not None or args.metadata_table is not None
     if live and args.export is not None:
@@ -80,3 +118,4 @@ def main(argv=None):
     build_base()
     replicate(args.device, args.workers)
     extend(True)
+    holdout(True, args.workers)

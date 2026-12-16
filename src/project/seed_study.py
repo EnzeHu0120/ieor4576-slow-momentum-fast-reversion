@@ -3,9 +3,9 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -14,15 +14,59 @@ from . import paths
 from .features import config
 
 
+def build_network(hp, input_size):
+    """Identical architecture for validation training and frozen-weight inference."""
+    import keras_tuner as kt
+    from mom_trans.deep_momentum_network import LstmDeepMomentumNetworkModel
+
+    network = object.__new__(LstmDeepMomentumNetworkModel)
+    network.time_steps, network.input_size, network.output_size = 63, input_size, 1
+    parameters = kt.HyperParameters()
+    for key, value in hp.items():
+        if key != "batch_size":
+            parameters.Fixed(key, value)
+    return network.model_builder(parameters)
+
+
+def validation_callback(tf, valid, settings):
+    """Select each refit independently, using only its validation calendar."""
+    val_dates = valid["date"].reshape(-1)
+    active = val_dates != ""
+    _, day = np.unique(val_dates[active], return_inverse=True)
+
+    class SelectOnValidation(tf.keras.callbacks.Callback):
+        def on_train_begin(self, logs=None):
+            self.best, self.best_epoch, self.weights, self.history = (
+                -np.inf,
+                0,
+                None,
+                [],
+            )
+
+        def on_epoch_end(self, epoch, logs=None):
+            pos = self.model(valid["inputs"], training=False).numpy()
+            pnl = (pos * valid["outputs"]).reshape(-1)[active]
+            daily = np.bincount(day, weights=pnl) / len(settings["universe_codes"])
+            score = float(np.sqrt(252) * daily.mean() / np.sqrt(daily.var() + 1e-9))
+            if not np.isfinite([score, logs["loss"]]).all():
+                raise ValueError("Non-finite training or validation metric.")
+            self.history.append((epoch + 1, float(logs["loss"]), score))
+            if score > self.best + 1e-4:
+                self.best, self.best_epoch = score, epoch + 1
+                self.weights = self.model.get_weights()
+            if epoch + 1 - self.best_epoch >= settings["patience"]:
+                self.model.stop_training = True
+
+    return SelectOnValidation()
+
+
 def fit_pair(seed, output=None):
     # Set before importing TensorFlow. Phase 1 used its legacy Keras frontend.
     os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
     import tensorflow as tf
-    import keras_tuner as kt
 
     sys.path.insert(0, str(Path(__file__).parent / "author_code"))
     from run_wrds_panel24 import BASE, batches, read_table
-    from mom_trans.deep_momentum_network import LstmDeepMomentumNetworkModel
 
     settings = config()
     if seed not in settings["seed_study"]["seeds"]:
@@ -53,43 +97,11 @@ def fit_pair(seed, output=None):
         if choice["lookback"]:
             cols += [f"{prefix}_{choice['lookback']}" for prefix in ("cp_score", "cp_rl")]
         train, valid = batches(frame, cols)
-        val_dates = valid["date"].reshape(-1)
-        active = val_dates != ""
-        _, day = np.unique(val_dates[active], return_inverse=True)
         tf.keras.backend.clear_session()
         tf.keras.utils.set_random_seed(seed)
-        network = object.__new__(LstmDeepMomentumNetworkModel)
-        network.time_steps, network.input_size, network.output_size = 63, len(cols), 1
-        parameters = kt.HyperParameters()
-        for key, value in hp.items():
-            if key != "batch_size":
-                parameters.Fixed(key, value)
-        model = network.model_builder(parameters)
+        model = build_network(hp, len(cols))
 
-        class SelectOnValidation(tf.keras.callbacks.Callback):
-            def on_train_begin(self, logs=None):
-                self.best, self.best_epoch, self.weights, self.history = (
-                    -np.inf,
-                    0,
-                    None,
-                    [],
-                )
-
-            def on_epoch_end(self, epoch, logs=None):
-                pos = self.model(valid["inputs"], training=False).numpy()
-                pnl = (pos * valid["outputs"]).reshape(-1)[active]
-                daily = np.bincount(day, weights=pnl) / len(settings["universe_codes"])
-                score = float(np.sqrt(252) * daily.mean() / np.sqrt(daily.var() + 1e-9))
-                if not np.isfinite([score, logs["loss"]]).all():
-                    raise ValueError("Non-finite training or validation metric.")
-                self.history.append((epoch + 1, float(logs["loss"]), score))
-                if score > self.best + 1e-4:
-                    self.best, self.best_epoch = score, epoch + 1
-                    self.weights = self.model.get_weights()
-                if epoch + 1 - self.best_epoch >= settings["patience"]:
-                    self.model.stop_training = True
-
-        selector = SelectOnValidation()
+        selector = validation_callback(tf, valid, settings)
         model.fit(
             train["inputs"],
             train["outputs"],
@@ -133,19 +145,23 @@ def fit_pair(seed, output=None):
         pd.DataFrame(selector.history, columns=["epoch", "loss", "validation_sharpe"]).to_csv(
             folder / f"{name}_history.csv", index=False
         )
-        evidence = dict(
-            seed=seed,
-            model=name,
-            parameters=hp,
-            cpd_lookback=choice["lookback"],
-            best_epoch=selector.best_epoch,
-            validation_sharpe=selector.best,
-            epochs_run=len(selector.history),
-            test_intervals=len(daily),
-            feature_sha256=expected,
-            tensorflow=tf.__version__,
-            full_search_repeated=False,
-        )
+        # Keep only the validation winner locally. No 2021 data entered this fit.
+        checkpoint = folder / f"{name}_weights.npz"
+        np.savez(checkpoint, *selector.weights)
+        evidence = {
+            "weights_sha256": hashlib.sha256(checkpoint.read_bytes()).hexdigest(),
+            "seed": seed,
+            "model": name,
+            "parameters": hp,
+            "cpd_lookback": choice["lookback"],
+            "best_epoch": selector.best_epoch,
+            "validation_sharpe": selector.best,
+            "epochs_run": len(selector.history),
+            "test_intervals": len(daily),
+            "feature_sha256": expected,
+            "tensorflow": tf.__version__,
+            "full_search_repeated": False,
+        }
         (folder / f"{name}_fit.json").write_text(json.dumps(evidence, indent=2) + "\n")
         print(f"SEED_FIT_OK {seed} {name} {len(selector.history)} epochs", flush=True)
 

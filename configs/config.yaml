@@ -38,3 +38,11 @@ bootstrap:
   seed: 67
   draws: 2000
   block_sessions: [21, 63]
+
+# Exploratory evaluation only. Never include these targets in model selection.
+holdout:
+  through: '2021-03-26'
+  gp_maxiter: 200
+  gp_workers: 4
+  archived_first_target: '2021-01-05'
+  archived_intervals: 55

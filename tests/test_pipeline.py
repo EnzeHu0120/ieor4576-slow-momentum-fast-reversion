@@ -1,9 +1,9 @@
 """Offline checks of sample construction, cost accounting and seed pairing."""
 
 import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
 import numpy as np
@@ -25,7 +25,7 @@ class PipelineChecks(unittest.TestCase):
 
     def sample(self):
         return pd.DataFrame(
-            dict(CalcSeriesCode=universe().code, Date_="2015-06-05", Settlement="2.5")
+            {"CalcSeriesCode": universe().code, "Date_": "2015-06-05", "Settlement": "2.5"}
         )
 
     def test_import_to_preparation(self):
@@ -61,6 +61,8 @@ class PipelineChecks(unittest.TestCase):
     def test_full_and_quick_use_distinct_sources(self):
         with (
             patch.object(cli, "rebuild") as report,
+            patch("project.holdout.report") as followup,
+            patch("project.holdout_scoring.run_fresh") as score_new,
             patch.object(cli, "acquire") as acquire_data,
             patch.object(cli, "build_base") as base,
             patch.object(cli, "replicate") as replicate,
@@ -70,6 +72,8 @@ class PipelineChecks(unittest.TestCase):
         ):
             cli.main([])
             report.assert_called_once_with(paths.EVIDENCE)
+            followup.assert_called_once_with(paths.EVIDENCE)
+            score_new.assert_not_called()
             acquire_data.assert_not_called()
             refit.assert_not_called()
             (self.root / "intervals").mkdir()
@@ -83,6 +87,8 @@ class PipelineChecks(unittest.TestCase):
             refit.assert_called_once_with()
             export.assert_called_once_with()
             report.assert_called_with(self.root)
+            score_new.assert_called_once_with(2)
+            followup.assert_called_with(self.root, score_new.return_value)
 
     def test_seed_summary_and_pair_integrity(self):
         detail = pd.read_csv(paths.EVIDENCE / "seed60_sharpe.csv")
@@ -117,15 +123,15 @@ class PipelineChecks(unittest.TestCase):
                 (folder / file).write_bytes(
                     (source / "seed_refits" / str(seed) / file).read_bytes()
                 )
-                meta = dict(
-                    seed=seed,
-                    model=model,
-                    parameters={},
-                    tensorflow="test",
-                    feature_sha256="test",
-                    test_intervals=474,
-                    cpd_lookback=252 if model == CPD else None,
-                )
+                meta = {
+                    "seed": seed,
+                    "model": model,
+                    "parameters": {},
+                    "tensorflow": "test",
+                    "feature_sha256": "test",
+                    "test_intervals": 474,
+                    "cpd_lookback": 252 if model == CPD else None,
+                }
                 (folder / f"{model}_fit.json").write_text(json.dumps(meta))
         with patch("project.evaluation.config", return_value=settings):
             export_seed_evidence(self.root, output)
@@ -181,6 +187,9 @@ class PipelineChecks(unittest.TestCase):
         self.assertEqual(dates.loc["train", "first_target"], "2010-12-27")
         self.assertEqual(dates.loc["train", "last_target"], "2016-12-30")
         tables = extra / "tables"
+        holdout = pd.read_csv(tables / "holdout_2021_summary.csv")
+        self.assertEqual(holdout.query("cost_bps == 1").wins_lstm.tolist(), [55, 15, 54])
+        self.assertEqual(len(pd.read_csv(tables / "holdout_2021_by_seed.csv")), 360)
         years = pd.read_csv(tables / "calendar_year_sensitivity.csv").query("cost_bps == 1")
         self.assertEqual(years.cpd_minus_lstm.round(2).tolist(), [0.02, 3.61])
         blocks = pd.read_csv(tables / "paired_block_intervals.csv")
