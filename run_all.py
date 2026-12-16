@@ -1,8 +1,10 @@
-"""Recompute the replication and extension exhibits from portfolio-level time series."""
-import sys
+"""Rebuild all exhibits from portfolio evidence or run the full WRDS experiment."""
+
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parent/"src"))
-from project.final_results import rebuild
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+from project.cli import main
 
 if __name__ == "__main__":
-    rebuild()
+    main()

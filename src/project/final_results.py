@@ -8,9 +8,10 @@ from scipy.stats import t
 from . import paths
 from .analysis_math import metrics, summarize, rescale_ex_post
 from .features import config
+from .execution import STRATEGIES
 from .plotting import build as replication_figures
 
-EVIDENCE = paths.ROOT / "report/evidence"
+EVIDENCE = paths.EVIDENCE
 CPD = "lstm_cpd_validated"
 MODELS = ["lstm", CPD]
 NAMES = {
@@ -25,9 +26,9 @@ NAMES = {
 }
 
 
-def intervals(filename):
+def intervals(filename, evidence=EVIDENCE):
     frame = pd.read_csv(
-        EVIDENCE / "intervals" / filename, index_col="target_date", parse_dates=True
+        evidence / "intervals" / filename, index_col="target_date", parse_dates=True
     )
     if (
         frame.index.has_duplicates
@@ -60,9 +61,7 @@ def exhibit(gross):
     rows = []
     for metric in published.drop(columns="exhibit"):
         x = pd.DataFrame({"paper": published[metric], "wrds24": observed[metric]})
-        rows.append(
-            x.assign(metric=metric, wrds_minus_paper=x.wrds24 - x.paper).reset_index()
-        )
+        rows.append(x.assign(metric=metric, wrds_minus_paper=x.wrds24 - x.paper).reset_index())
     return pd.concat(rows, ignore_index=True)
 
 
@@ -76,10 +75,7 @@ def cost_table(gross, turnover, grid):
                     "strategy": strategy,
                     "cost_bps": cost,
                     "mean_daily_one_way_turnover": turnover[strategy].mean(),
-                    "annualized_cost_drag": 252
-                    * cost
-                    * 1e-4
-                    * turnover[strategy].mean(),
+                    "annualized_cost_drag": 252 * cost * 1e-4 * turnover[strategy].mean(),
                     **metrics(net),
                 }
             )
@@ -94,7 +90,7 @@ def thresholds(gross, turnover, grid):
     rows = []
     for reference in ["lstm", "long_only", "zero"]:
 
-        def difference(c):
+        def difference(c, reference=reference):
             return sharpe(CPD, c) - (0 if reference == "zero" else sharpe(reference, c))
 
         values = [difference(c) for c in grid]
@@ -119,12 +115,12 @@ def thresholds(gross, turnover, grid):
     return pd.DataFrame(rows)
 
 
-def seed_results(gross, turnover, grid, seeds):
+def seed_results(gross, turnover, grid, seeds, evidence=EVIDENCE):
     sets = [("phase1_search_67", gross[MODELS], turnover[MODELS])]
     for seed in seeds:
         panels = {
             m: pd.read_csv(
-                EVIDENCE / f"seed_refits/{seed}/{m}_daily.csv",
+                evidence / f"seed_refits/{seed}/{m}_daily.csv",
                 index_col="target_date",
                 parse_dates=True,
             )
@@ -145,21 +141,20 @@ def seed_results(gross, turnover, grid, seeds):
             )
         )
     rows = []
-    for label, g, t in sets:
-        scores = cost_table(g, t, grid).pivot(
+    for label, g, trading in sets:
+        scores = cost_table(g, trading, grid).pivot(
             index="cost_bps", columns="strategy", values="sharpe_ratio"
         )
         rows.append(
-            scores.assign(
-                fit=label, cpd_minus_lstm=scores[CPD] - scores.lstm
-            ).reset_index()
+            scores.assign(fit=label, cpd_minus_lstm=scores[CPD] - scores.lstm).reset_index()
         )
     return pd.concat(rows, ignore_index=True)
 
 
 def seed_summary(detail):
-    seeds = list(range(101, 6061, 101))
-    expected = pd.MultiIndex.from_product([seeds, [0, 1]], names=["seed", "cost_bps"])
+    study = config()["seed_study"]
+    seeds = study["seeds"]
+    expected = pd.MultiIndex.from_product([seeds, study["cost_bps"]], names=["seed", "cost_bps"])
     actual = detail.set_index(["seed", "cost_bps"]).index.sort_values()
     if not actual.equals(expected) or not np.isfinite(detail.to_numpy()).all():
         raise ValueError("Expected 60 unique paired seeds at both cost levels.")
@@ -168,30 +163,39 @@ def seed_summary(detail):
     batches = {"original_30": seeds[:30], "additional_30": seeds[30:], "all_60": seeds}
     for batch, members in batches.items():
         selected = detail[detail.seed.isin(members)]
-        for cost in (0, 1):
+        for cost in study["cost_bps"]:
             group = selected[selected.cost_bps.eq(cost)]
             if len(group) != len(members) or group.seed.nunique() != len(members):
                 raise ValueError("Expected one comparison per seed and cost.")
             diff = group.cpd_minus_lstm
             avg = diff.mean()
             margin = t.ppf(0.975, len(diff) - 1) * diff.sem()
-            rows.append(dict(batch=batch, cost_bps=cost, pairs=len(diff),
-                             mean_lstm=group.lstm.mean(), mean_cpd=group[CPD].mean(),
-                             mean_difference=avg, ci95_low=avg-margin, ci95_high=avg+margin,
-                             wins=(diff > 0).sum(), ties=(diff == 0).sum(), losses=(diff < 0).sum()))
+            rows.append(
+                dict(
+                    batch=batch,
+                    cost_bps=cost,
+                    pairs=len(diff),
+                    mean_lstm=group.lstm.mean(),
+                    mean_cpd=group[CPD].mean(),
+                    mean_difference=avg,
+                    ci95_low=avg - margin,
+                    ci95_high=avg + margin,
+                    wins=(diff > 0).sum(),
+                    ties=(diff == 0).sum(),
+                    losses=(diff < 0).sum(),
+                )
+            )
     return pd.DataFrame(rows)
 
 
-def matched_costs(gross, turnover, grid):
-    saved = pd.read_csv(
-        EVIDENCE / "intervals/execution_daily.csv", parse_dates=["target_date"]
-    )
-    rows = [
-        cost_table(gross, turnover, grid).assign(
-            scenario="author target, original timing"
-        )
-    ]
+def matched_costs(gross, turnover, grid, evidence=EVIDENCE):
+    saved = pd.read_csv(evidence / "intervals/execution_daily.csv", parse_dates=["target_date"])
+    rows = [cost_table(gross, turnover, grid).assign(scenario="author target, original timing")]
+    if set(saved.delay_sessions) != {0, 1} or saved.strategy.isna().any():
+        raise ValueError("Expected both execution scenarios.")
     for delay, data in saved.groupby("delay_sessions"):
+        if set(data.strategy) != set(STRATEGIES):
+            raise ValueError("Missing execution strategy.")
         g = data.pivot(index="target_date", columns="strategy", values="gross")
         t = data.pivot(index="target_date", columns="strategy", values="turnover")
         if (
@@ -201,17 +205,13 @@ def matched_costs(gross, turnover, grid):
             or (t < 0).any().any()
         ):
             raise ValueError("Execution evidence does not cover the matched sample.")
-        rows.append(
-            cost_table(g, t, grid).assign(scenario=f"raw index, {delay}-session delay")
-        )
+        rows.append(cost_table(g, t, grid).assign(scenario=f"raw index, {delay}-session delay"))
     return pd.concat(rows, ignore_index=True)
 
 
 def fifty_folds():
     folder = EVIDENCE / "fifty_futures"
-    paper = pd.read_csv(folder / "paper_costs_by_fold.csv").assign(
-        scenario="paper-style turnover"
-    )
+    paper = pd.read_csv(folder / "paper_costs_by_fold.csv").assign(scenario="paper-style turnover")
     roll = pd.read_csv(folder / "execution_costs_by_fold.csv")
     frame = pd.concat([paper, roll])
     frame = frame[frame.strategy.isin(["LSTM", "LSTM-CPD-Optimised"])]
@@ -222,15 +222,14 @@ def fifty_folds():
     return group.sharpe.mean().rename("mean_test_fold_sharpe").reset_index()
 
 
-def rebuild():
+def replication_tables(evidence=EVIDENCE):
     from .cross_study import rebuild as cross_study
-    from .extension_plots import cost_figure
 
     paths.initialize()
     cfg = config()
     grid = cfg["cost_bps"]
-    gross = intervals("gross_common_interval_returns.csv")
-    turnover = intervals("one_way_turnover_common_intervals.csv")
+    gross = intervals("gross_common_interval_returns.csv", evidence)
+    turnover = intervals("one_way_turnover_common_intervals.csv", evidence)
     if (
         not gross.index.equals(turnover.index)
         or not gross.columns.equals(turnover.columns)
@@ -238,33 +237,81 @@ def rebuild():
     ):
         raise ValueError("Return and turnover inputs differ.")
     rt = paths.TABLES
-    et = paths.ROOT / "results/extension/tables"
+    coverage = pd.read_csv(evidence / "sample_coverage.csv").set_index("split")
+    sample = cfg["sample"]
+    last = None
+    for split, end in [
+        ("train", "train_end"),
+        ("validation", "validation_end"),
+        ("test", "test_end"),
+    ]:
+        row = coverage.loc[split]
+        if not (
+            sample["start"] <= row.first_target <= row.last_target <= sample[end]
+            and (last is None or last < row.first_target)
+        ):
+            raise ValueError(f"Targets outside the configured {split} period.")
+        last = sample[end]
+    if (
+        gross.index.min() != pd.Timestamp(coverage.loc["test", "first_target"])
+        or gross.index.max() != pd.Timestamp(coverage.loc["test", "last_target"])
+        or len(gross) * len(cfg["universe_codes"]) != coverage.loc["test", "asset_targets"]
+    ):
+        raise ValueError("Portfolio dates differ from the prepared test sample.")
+    checkpoints = pd.read_csv(evidence / "validation_selected_checkpoints.csv")
+    candidates = checkpoints.dropna(subset=["lookback"])
+    if (
+        candidates.lookback.tolist() != cfg["cpd_lookbacks"]
+        or not np.isfinite(candidates.validation_sharpe).all()
+    ):
+        raise ValueError("Incomplete validation search.")
+    winner = candidates.loc[candidates.validation_sharpe.idxmax(), "strategy"]
+    for frame in (gross, turnover):
+        np.testing.assert_allclose(frame[CPD], frame[winner], rtol=0, atol=1e-12)
+    checkpoints.assign(selected_cpd=checkpoints.strategy.eq(winner)).to_csv(
+        rt / "validation_selected_checkpoints.csv", index=False
+    )
+    coverage.to_csv(rt / "sample_coverage.csv")
     gross_table = summarize(gross)
     gross_table.to_csv(rt / "gross_fixed_lookbacks.csv", index=False)
     scaled, factors = rescale_ex_post(gross)
     summarize(scaled).to_csv(rt / "ex_post_15pct_metrics.csv", index=False)
-    factors.rename("constant_ex_post_multiplier").to_csv(
-        rt / "ex_post_15pct_multipliers.csv"
-    )
-    scenarios = matched_costs(gross, turnover, grid)
+    factors.rename("constant_ex_post_multiplier").to_csv(rt / "ex_post_15pct_multipliers.csv")
+    scenarios = matched_costs(gross, turnover, grid, evidence)
     base = scenarios[scenarios.scenario.eq("author target, original timing")]
     base.to_csv(rt / "cost_sensitivity_0_to_5bps.csv", index=False)
     replication_figures(gross, scaled, base, paths.FIGURES)
     exhibit(gross).to_csv(rt / "paper_vs_replication_exhibit3.csv", index=False)
     cross_study()
-    scenarios.to_csv(et / "matched_execution_costs.csv", index=False)
-    thresholds(gross, turnover, grid).to_csv(et / "cost_thresholds.csv", index=False)
+    return gross, turnover, scenarios
+
+
+def rebuild(evidence=EVIDENCE):
+    from .extension_plots import cost_figure
     from .uncertainty import diagnostics
 
+    cfg = config()
+    grid = cfg["cost_bps"]
+    et = paths.EXTENSION / "tables"
+    gross, turnover, scenarios = replication_tables(evidence)
+    scenarios.to_csv(et / "matched_execution_costs.csv", index=False)
+    thresholds(gross, turnover, grid).to_csv(et / "cost_thresholds.csv", index=False)
     annual, paired = diagnostics(gross, turnover, grid, cfg["bootstrap"])
     annual.to_csv(et / "calendar_year_sensitivity.csv", index=False)
     paired.to_csv(et / "paired_block_intervals.csv", index=False)
-    seeds = seed_results(gross, turnover, grid, cfg["seed_study"]["seeds"])
+    seeds = seed_results(gross, turnover, grid, cfg["seed_study"]["daily_seeds"], evidence)
     seeds.to_csv(et / "seed_sensitivity.csv", index=False)
-    detail = pd.read_csv(EVIDENCE / "seed60_sharpe.csv")
-    seed_summary(detail).to_csv(et / "seed60_summary.csv", index=False)
+    detail = pd.read_csv(evidence / "seed60_sharpe.csv")
+    summary = seed_summary(detail)
+    for seed in cfg["seed_study"]["daily_seeds"]:
+        expected = detail[detail.seed.eq(seed)].set_index("cost_bps")
+        actual = seeds[seeds.fit.eq(str(seed))].set_index("cost_bps")
+        np.testing.assert_allclose(
+            actual.loc[expected.index, MODELS], expected[MODELS], rtol=0, atol=1e-12
+        )
+    summary.to_csv(et / "seed60_summary.csv", index=False)
     fifty_folds().to_csv(et / "fifty_futures_costs.csv", index=False)
-    cost_figure(scenarios, paths.ROOT / "results/extension/figures/execution_costs.png")
+    cost_figure(scenarios, paths.EXTENSION / "figures/execution_costs.png")
     print(
         f"FINAL_REBUILD_OK: {len(gross)} intervals, {len(NAMES)} Exhibit 3 strategies, {detail.seed.nunique()} paired seeds scored."
     )

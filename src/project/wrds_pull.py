@@ -1,8 +1,6 @@
 """Acquire the fixed WRDS universe or rebuild its snapshot from a web export."""
 
-
 import pandas as pd
-
 
 
 from .features import config
@@ -15,7 +13,8 @@ def query_database(connection, schema=None, meta_table=None):
     """Locate granted columns, quote catalog identifiers and bind the dates and codes."""
     from psycopg import sql
 
-    cfg = config()["wrds"]
+    settings = config()
+    cfg = settings["wrds"]
     with connection.cursor() as cur:
         cur.execute(
             "SELECT table_schema,table_name,column_name FROM information_schema.columns "
@@ -26,9 +25,7 @@ def query_database(connection, schema=None, meta_table=None):
         for s, table, col in cur.fetchall():
             catalog.setdefault((s, table), {})[col.lower()] = col
     choices = [
-        k
-        for k in catalog
-        if k[1].lower() == cfg["relation"] and (schema is None or k[0] == schema)
+        k for k in catalog if k[1].lower() == cfg["relation"] and (schema is None or k[0] == schema)
     ]
     if len(choices) != 1:
         raise ValueError(
@@ -42,17 +39,21 @@ def query_database(connection, schema=None, meta_table=None):
     def field(alias, col):
         return sql.Identifier(alias, col)
 
+    if metadata and ("calcseriescode" not in extras or "calcseriescode" not in columns):
+        raise ValueError("Expected a metadata table joined on CalcSeriesCode.")
     terms = []
+    names = []
     for name in FIELDS:
         key = name.lower()
         if key in columns:
             terms.append(field("d", columns[key]))
         elif key in extras:
             terms.append(field("m", extras[key]))
+        elif name in KEY or name == "Settlement":
+            raise ValueError(f"Missing required WRDS column {name}.")
         else:
-            raise ValueError(
-                f"Missing {name}. Supply --metadata-table schema.table with the continuous-series definitions."
-            )
+            continue
+        names.append(name)
     source = sql.SQL("{} AS d").format(sql.Identifier(*primary))
     if metadata:
         source += sql.SQL(" JOIN {} AS m ON {}={}").format(
@@ -71,9 +72,7 @@ def query_database(connection, schema=None, meta_table=None):
     with connection.cursor(name="group67_wrds_pull") as cur:
         cur.execute(
             statement,
-            ([int(x) for x in cfg["paper_mapping"]], cfg["from"], cfg["through"]),
+            (settings["universe_codes"], cfg["from"], cfg["through"]),
         )
         while rows := cur.fetchmany(25000):
-            yield pd.DataFrame(rows, columns=FIELDS, dtype=object)
-
-
+            yield pd.DataFrame(rows, columns=names, dtype=object)

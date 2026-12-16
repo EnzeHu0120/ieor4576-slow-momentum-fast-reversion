@@ -37,7 +37,7 @@ def rebuild():
         'data_construction':'WRDS individual contracts; same-held-contract returns and explicit rolls'},
        {'study':'Current 24-market adaptation','markets':24,'lstm_sharpe':panel.loc['lstm','sharpe_ratio'],
         'selected_cpd_sharpe':panel.loc['lstm_cpd_validated','sharpe_ratio'],'test_period':'2019-2020',
-        'aggregation':'One sequence of 474 retained common intervals',
+        'aggregation':f"One sequence of {int(panel.common_intervals.iloc[0])} retained common intervals",
         'data_construction':'WRDS vendor continuous price indices; provisional underlying mappings'},
     ]
     for item in items:

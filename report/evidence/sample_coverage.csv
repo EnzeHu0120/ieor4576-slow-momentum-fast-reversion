@@ -1,0 +1,4 @@
+split,first_target,last_target,asset_targets
+train,2010-12-27,2016-12-30,31809
+validation,2017-01-03,2018-12-31,11844
+test,2019-01-03,2020-12-30,11376

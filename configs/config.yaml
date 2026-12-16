@@ -1,101 +1,40 @@
-{
-  "seed": 67,
-  "sequence_length": 63,
-  "cpd_lookbacks": [
-    10,
-    21,
-    63,
-    126,
-    252
-  ],
-  "trials_per_variant": 50,
-  "max_epochs": 300,
-  "patience": 25,
-  "device": "gpu",
-  "gp_workers": 8,
-  "sample": {
-    "train_end": "2016-12-31",
-    "validation_end": "2018-12-31",
-    "test_end": "2020-12-31"
-  },
-  "universe_codes": [
-    2338,
-    2374,
-    2433,
-    3801,
-    4122,
-    4199,
-    6409,
-    6682,
-    8634,
-    9017,
-    9020,
-    9603,
-    9896,
-    10272,
-    11284,
-    12290,
-    21630,
-    22726,
-    22970,
-    22990,
-    23134,
-    23151,
-    23163,
-    23253
-  ],
-  "seed_study": {
-    "seeds": [
-      101,
-      202,
-      303
-    ]
-  },
-  "cost_bps": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5
-  ],
-  "wrds": {
-    "relation": "wrds_fut_series",
-    "from": "1990-01-01",
-    "through": "2025-12-31",
-    "paper_mapping": {
-      "2338": "CA",
-      "2374": "SB",
-      "2433": "US",
-      "3801": "SC,SP",
-      "4122": "UB",
-      "4199": "DT",
-      "6409": "DX",
-      "6682": "FB",
-      "8634": "CC",
-      "9017": "TY",
-      "9020": "LX",
-      "9603": "XX",
-      "9896": "KC",
-      "10272": "JO",
-      "11284": "LB",
-      "12290": "XU",
-      "21630": "FN",
-      "22726": "BN",
-      "22970": "DA",
-      "22990": "JN",
-      "23134": "ZZ",
-      "23151": "ZT",
-      "23163": "ZF",
-      "23253": "MP"
-    }
-  },
-  "bootstrap": {
-    "seed": 67,
-    "draws": 2000,
-    "block_sessions": [
-      21,
-      63
-    ]
-  }
-}
+# WRDS acquisition spans a wider range than the frozen Phase 1 experiment.
+wrds:
+  relation: wrds_fut_series
+  from: '1990-01-01'
+  through: '2025-12-31'
+  historical_export_sha256: 96a13baca4b7d3bf49deb4c5f1a488079d5e3a3000a6007b7113285b01ef8a85
+  historical_panel_sha256: 792b6fe6f62f58adf175f8722e15598bfd8b648697a33af2b77cd5c70e234b7b
+sample:
+  start: '2010-01-01'
+  train_end: '2016-12-31'
+  validation_end: '2018-12-31'
+  test_end: '2020-12-31'
+universe_file: configs/universe24.csv
+universe_codes: [2338, 2374, 2433, 3801, 4122, 4199, 6409, 6682, 8634, 9017,
+                 9020, 9603, 9896, 10272, 11284, 12290, 21630, 22726, 22970,
+                 22990, 23134, 23151, 23163, 23253]
+
+# Validation-only model search. The original search used a GPU.
+seed: 67
+sequence_length: 63
+cpd_lookbacks: [10, 21, 63, 126, 252]
+trials_per_variant: 50
+max_epochs: 300
+patience: 25
+device: cpu
+gp_workers: 8
+seed_study:
+  seeds: [101, 202, 303, 404, 505, 606, 707, 808, 909, 1010,
+          1111, 1212, 1313, 1414, 1515, 1616, 1717, 1818, 1919, 2020,
+          2121, 2222, 2323, 2424, 2525, 2626, 2727, 2828, 2929, 3030,
+          3131, 3232, 3333, 3434, 3535, 3636, 3737, 3838, 3939, 4040,
+          4141, 4242, 4343, 4444, 4545, 4646, 4747, 4848, 4949, 5050,
+          5151, 5252, 5353, 5454, 5555, 5656, 5757, 5858, 5959, 6060]
+  daily_seeds: [101, 202, 303]
+  cost_bps: [0, 1]
+cost_bps: [0, 1, 2, 3, 4, 5]
+bootstrap:
+  seed: 67
+  draws: 2000
+  block_sessions: [21, 63]

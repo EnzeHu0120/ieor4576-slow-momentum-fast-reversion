@@ -93,7 +93,7 @@ def plot_results(raw,scaled,cost_table,output):
                             (scaled,axes[1],'Ex-post standardization to 15% volatility')]:
         for name in reference:
             if name in data:axis.plot(data.index,(1+data[name]).cumprod(),label=name,lw=1.5)
-        axis.set(title=title,ylabel='Growth of 1 (474 retained intervals)')
+        axis.set(title=title,ylabel=f'Growth of 1 ({len(data)} retained intervals)')
         axis.grid(alpha=.2);axis.legend(fontsize=8);axis.tick_params(axis='x',rotation=25)
     fig.savefig(output/'cumulative_comparison.png',dpi=180);plt.close(fig)
     fig,axis=plt.subplots(figsize=(8,4.5),constrained_layout=True)

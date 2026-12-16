@@ -17,3 +17,6 @@ configs/*.local.*
 /resources/personal/
 *.bundle
 /Data/
+*.egg-info/
+build/
+dist/
