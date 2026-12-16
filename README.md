@@ -17,7 +17,7 @@ The headline comparison uses the **optimised CPD** row of Exhibit 3. The paper r
 
 ## Presentation guide
 
-The [12-slide presentation](report/Group67_Final_Presentation.pptx) counts the cover as slide 1. The tables below distinguish the original replication, the paired refits and the exploratory early-2021 follow-up.
+The [13-slide presentation](report/Group67_Final_Presentation.pptx) counts the cover as slide 1. The tables below distinguish the original replication, the paired refits and the exploratory early-2021 follow-up.
 
 | Slides | What to check | Where to check it |
 |---|---|---|
@@ -28,9 +28,10 @@ The [12-slide presentation](report/Group67_Final_Presentation.pptx) counts the c
 | 7 | Paper vs. original replication, before costs | [Exhibit 3 comparison](results/replication/tables/paper_vs_replication_exhibit3.csv). Filter `metric=sharpe` and subtract `LSTM` from `LSTM-CPD-Optimised` in each column. |
 | 8–9 | 60 paired training seeds, cost assumptions and Sharpe differences | [Per-seed scores](report/evidence/seed60_sharpe.csv) and both `all_60` rows in the [summary](results/extension/tables/seed60_summary.csv) |
 | 10 | Plain LSTM, LSTM + CPD and long-only across the original, added and combined test periods | [Six-row comparison](results/extension/tables/holdout_2021_summary.csv) and [all pairs](results/extension/tables/holdout_2021_by_seed.csv). The long-only column uses the paper-style target and original timing. |
-| 11–12 | Conclusions, next steps and Q&A | In the [comparison](results/extension/tables/holdout_2021_summary.csv), filter for 1 bp. CPD beat plain LSTM in 55 original, 15 added and 54 combined pairs out of 60. |
+| 11 | S&P 500 E-mini futures during the study period | The daily price chart provides context for one market. The performance tables cover all 24 markets. |
+| 12–13 | Conclusions, next steps and Q&A | In the [comparison](results/extension/tables/holdout_2021_summary.csv), filter for 1 bp. CPD beat plain LSTM in 55 original, 15 added and 54 combined pairs out of 60. |
 
-On slide 7, “single training seed” refers to one selected fit per strategy in our original comparison. The winning trials used different training seeds (trials 8 and 22). The paper reports averages across test windows. The paired refits on slides 8–11 use a shared seed within each pair.
+On slide 7, “single training seed” refers to one selected fit per strategy in our original comparison. The winning trials used different training seeds (trials 8 and 22). The paper reports averages across test windows. The paired refits on slides 8–10 and 12 use a shared seed within each pair.
 
 ### Interpreting the 60 pairs
 
@@ -141,7 +142,7 @@ We did not repeat the full 279,195-window search and all 120 refits. A fresh CPU
 
 | Script | Output under `results/extension/` | Contents |
 |---|---|---|
-| 04 | `tables/seed60_summary.csv` | Paired means, differences, t intervals and wins for 2019–2020 (slides 9–11) |
+| 04 | `tables/seed60_summary.csv` | Paired means, differences, t intervals and wins for 2019–2020 (slides 9–10 and 12) |
 | 04 | `tables/seed_sensitivity.csv` | Original fits and three pairs at 0–5 bp |
 | 04 | `tables/matched_execution_costs.csv`, `figures/execution_costs.png` | Paper-style benchmark for slide 10 and separate execution-delay checks on raw returns |
 | 04 | `tables/cost_thresholds.csv` | Original CPD vs. long-only crossing near 0.55 bp |
@@ -149,7 +150,7 @@ We did not repeat the full 279,195-window search and all 120 refits. A fresh CPU
 | 04 | `tables/paired_block_intervals.csv` | 2,000 paired circular resamples using blocks of 21 or 63 intervals |
 | 04 | `tables/fifty_futures_costs.csv` | Five-fold averages from the supplementary 50-futures study |
 | 05 | `tables/holdout_2021_by_seed.csv` | 60 seeds × three test periods × two cost settings, with a common long-only benchmark |
-| 05 | `tables/holdout_2021_summary.csv` | Mean Sharpe ratios, paired gains, 95% paired t intervals and win counts (slides 10–11) |
+| 05 | `tables/holdout_2021_summary.csv` | Mean Sharpe ratios, paired gains, 95% paired t intervals and win counts (slides 10 and 12) |
 
 ### Supplementary studies and code provenance
 
